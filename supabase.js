@@ -7,6 +7,23 @@ const SUPABASE_CONFIG = {
   url: 'https://wsubghcigqajbrarhgdb.supabase.co',
   anonKey: 'sb_publishable_bsi4RP6fwHDYQSTcumBX3A_T8MaU6ou'
 };
+// تحميل مكتبة Supabase
+if (!window.supabase) {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  s.async = false;
+  document.head.appendChild(s);
+}
+
+let _sb = null;
+function getSB() {
+  if (!_sb && window.supabase) {
+    _sb = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
+  }
+  return _sb;
+}
 
 // تحميل مكتبة Supabase
 if (!window.supabase) {
