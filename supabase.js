@@ -4,8 +4,8 @@
    ============================================================ */
 
 const SUPABASE_CONFIG = {
-  url: 'https://YOUR_PROJECT_ID.supabase.co',
-  anonKey: 'YOUR_ANON_KEY'
+  url: 'https://wsubghcigqajbrarhgdb.supabase.co',
+  anonKey: 'sb_publishable_bsi4RP6fwHDYQSTcumBX3A_T8MaU6ou'
 };
 
 // تحميل مكتبة Supabase
