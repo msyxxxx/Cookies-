@@ -1,6 +1,5 @@
 /* ============================================================
-   🍪 RAWAN FAIRY COOKIES — Data Layer v3 (Non-Blocking)
-   لا يُعلّق الواجهة أبداً + يعمل مع Publishable Key
+   🍪 RAWAN FAIRY COOKIES — Final Data Layer (No Waiting)
    ============================================================ */
 
 const SUPABASE_CONFIG = {
@@ -8,78 +7,61 @@ const SUPABASE_CONFIG = {
   anonKey: 'sb_publishable_bsi4RP6fwHDYQSTcumBX3A_T8MaU6ou'
 };
 
+// تحميل مكتبة Supabase دون تعليق الصفحة
 let _sb = null;
-let _sdkLoaded = false;
-let _sdkLoading = null;
+let _sdkPromise = null;
 
-// تحميل SDK مرة واحدة فقط
 function loadSDK() {
-  if (_sdkLoaded && window.supabase) return Promise.resolve(true);
-  if (_sdkLoading) return _sdkLoading;
-  _sdkLoading = new Promise(resolve => {
-    if (window.supabase) { _sdkLoaded = true; return resolve(true); }
+  if (window.supabase) return Promise.resolve(true);
+  if (_sdkPromise) return _sdkPromise;
+  _sdkPromise = new Promise((resolve) => {
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-    s.onload = () => { _sdkLoaded = true; resolve(true); };
+    s.onload = () => resolve(true);
     s.onerror = () => resolve(false);
     document.head.appendChild(s);
-    // timeout 8 ثوانٍ
-    setTimeout(() => resolve(!!window.supabase), 8000);
+    setTimeout(() => resolve(!!window.supabase), 5000);
   });
-  return _sdkLoading;
+  return _sdkPromise;
 }
 
 async function getSB() {
   if (_sb) return _sb;
-  const ok = await loadSDK();
-  if (!ok || !window.supabase) return null;
+  await loadSDK();
+  if (!window.supabase) return null;
   try {
     _sb = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
     return _sb;
   } catch (e) {
-    console.error('[Supabase] init failed:', e);
+    console.error('Supabase init error:', e);
     return null;
   }
 }
 
-// طلب مع timeout
-async function withTimeout(promise, ms = 6000) {
+// مهلة زمنية لأي طلب حتى لا يعلق الموقع
+function withTimeout(promise, ms = 5000) {
   return Promise.race([
     promise,
-    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
   ]);
 }
 
-// ==================== طبقة البيانات ====================
 const DataService = {
-  ready: false,
-  error: null,
-
   async init() {
+    const sb = await withTimeout(getSB(), 4000).catch(() => null);
+    if (!sb) return false;
     try {
-      const sb = await withTimeout(getSB(), 8000);
-      if (!sb) { this.error = 'SDK تعذر تحميله'; return false; }
-      const { error } = await withTimeout(
-        sb.from('site_settings').select('id').eq('id', 1).limit(1),
-        6000
-      );
-      if (error) { this.error = error.message; return false; }
-      this.ready = true;
-      return true;
-    } catch (e) {
-      this.error = e.message || 'unknown';
-      return false;
-    }
+      const { error } = await withTimeout(sb.from('site_settings').select('id').limit(1), 4000);
+      return !error;
+    } catch { return false; }
   },
 
   async getSettings() {
     try {
       const sb = await getSB(); if (!sb) return null;
-      const { data } = await withTimeout(
-        sb.from('site_settings').select('*').eq('id', 1).single()
-      );
+      const { data } = await withTimeout(sb.from('site_settings').select('*').eq('id', 1).single(), 4000);
       return data || null;
     } catch { return null; }
   },
@@ -97,14 +79,14 @@ const DataService = {
       const sb = await getSB(); if (!sb) return [];
       let q = sb.from('products').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
       if (activeOnly) q = q.eq('is_active', true);
-      const { data } = await withTimeout(q);
+      const { data } = await withTimeout(q, 4000);
       return data || [];
     } catch { return []; }
   },
 
   async saveProduct(p) {
     try {
-      const sb = await getSB(); if (!sb) return { ok: false };
+      const sb = await getSB(); if (!sb) return { ok: false, error: 'no client' };
       const row = {
         name: p.name, description: p.description || '',
         price: Number(p.price) || 0, old_price: Number(p.old_price) || 0,
@@ -135,8 +117,7 @@ const DataService = {
       const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
       const path = `products/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const { error } = await withTimeout(
-        sb.storage.from('product-images').upload(path, file, { cacheControl: '3600', upsert: false }),
-        30000
+        sb.storage.from('product-images').upload(path, file, { cacheControl: '3600', upsert: false }), 20000
       );
       if (error) return { ok: false, error: error.message };
       const { data } = sb.storage.from('product-images').getPublicUrl(path);
@@ -148,7 +129,7 @@ const DataService = {
     try {
       const sb = await getSB(); if (!sb) return [];
       const { data } = await withTimeout(
-        sb.from('categories').select('*').eq('is_active', true).order('sort_order')
+        sb.from('categories').select('*').eq('is_active', true).order('sort_order'), 4000
       );
       return data || [];
     } catch { return []; }
@@ -158,7 +139,7 @@ const DataService = {
     try {
       const sb = await getSB(); if (!sb) return [];
       const { data } = await withTimeout(
-        sb.from('testimonials').select('*').eq('is_active', true).order('sort_order')
+        sb.from('testimonials').select('*').eq('is_active', true).order('sort_order'), 4000
       );
       return data || [];
     } catch { return []; }
@@ -187,7 +168,7 @@ const DataService = {
     try {
       const sb = await getSB(); if (!sb) return [];
       const { data } = await withTimeout(
-        sb.from('orders').select('*').order('created_at', { ascending: false })
+        sb.from('orders').select('*').order('created_at', { ascending: false }), 4000
       );
       return data || [];
     } catch { return []; }
@@ -196,9 +177,7 @@ const DataService = {
   async createOrder(order) {
     try {
       const sb = await getSB(); if (!sb) return { ok: false };
-      const { data, error } = await withTimeout(
-        sb.from('orders').insert(order).select().single()
-      );
+      const { data, error } = await withTimeout(sb.from('orders').insert(order).select().single(), 5000);
       return { ok: !error, data, error: error?.message };
     } catch (e) { return { ok: false, error: e.message }; }
   },
@@ -212,44 +191,39 @@ const DataService = {
   }
 };
 
-// ==================== المصادقة ====================
 const AuthService = {
   async login(email, password) {
     const sb = await getSB();
-    if (!sb) return { ok: false, error: 'تعذّر الاتصال بالخدمة' };
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) return { ok: false, error: error.message };
-    return { ok: true, user: data.user };
+    if (!sb) return { ok: false, error: 'تعذر الاتصال بالخدمة' };
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true, user: data.user };
+    } catch (e) { return { ok: false, error: e.message }; }
   },
-
   async logout() {
     const sb = await getSB();
     if (sb) await sb.auth.signOut();
   },
-
   async getCurrentUser() {
     const sb = await getSB();
     if (!sb) return null;
-    const { data } = await sb.auth.getUser();
-    return data?.user || null;
+    try {
+      const { data } = await sb.auth.getUser();
+      return data?.user || null;
+    } catch { return null; }
   },
-
   async isAuthenticated() {
     const user = await this.getCurrentUser();
     return !!user;
   },
-
   async requireAuth() {
     const user = await this.getCurrentUser();
-    if (!user) {
-      location.replace('login.html');
-      return null;
-    }
+    if (!user) { location.replace('login.html'); return null; }
     return user;
   }
 };
 
-// ==================== السلة ====================
 const CartService = {
   get() { try { return JSON.parse(localStorage.getItem('rf_cart') || '[]'); } catch { return []; } },
   save(c) { localStorage.setItem('rf_cart', JSON.stringify(c)); },
@@ -280,7 +254,6 @@ const CartService = {
   count() { return this.get().reduce((s, i) => s + i.qty, 0); }
 };
 
-// ==================== أدوات ====================
 const Utils = {
   formatPrice(n, currency = 'ر.س') { return `${Number(n || 0).toFixed(0)} ${currency}`; },
   esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
