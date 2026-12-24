@@ -1,225 +1,234 @@
 /* ============================================================
-   🍪 RAWAN FAIRY COOKIES — Data Layer
-   تكامل كامل مع Supabase — لا بيانات وهمية
+   🍪 RAWAN FAIRY COOKIES — Data Layer v3 (Non-Blocking)
+   لا يُعلّق الواجهة أبداً + يعمل مع Publishable Key
    ============================================================ */
 
 const SUPABASE_CONFIG = {
   url: 'https://wsubghcigqajbrarhgdb.supabase.co',
   anonKey: 'sb_publishable_bsi4RP6fwHDYQSTcumBX3A_T8MaU6ou'
 };
-// تحميل مكتبة Supabase
-if (!window.supabase) {
-  const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-  s.async = false;
-  document.head.appendChild(s);
-}
 
 let _sb = null;
-function getSB() {
-  if (!_sb && window.supabase) {
+let _sdkLoaded = false;
+let _sdkLoading = null;
+
+// تحميل SDK مرة واحدة فقط
+function loadSDK() {
+  if (_sdkLoaded && window.supabase) return Promise.resolve(true);
+  if (_sdkLoading) return _sdkLoading;
+  _sdkLoading = new Promise(resolve => {
+    if (window.supabase) { _sdkLoaded = true; return resolve(true); }
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    s.onload = () => { _sdkLoaded = true; resolve(true); };
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+    // timeout 8 ثوانٍ
+    setTimeout(() => resolve(!!window.supabase), 8000);
+  });
+  return _sdkLoading;
+}
+
+async function getSB() {
+  if (_sb) return _sb;
+  const ok = await loadSDK();
+  if (!ok || !window.supabase) return null;
+  try {
     _sb = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
+    return _sb;
+  } catch (e) {
+    console.error('[Supabase] init failed:', e);
+    return null;
   }
-  return _sb;
 }
 
-// تحميل مكتبة Supabase
-if (!window.supabase) {
-  const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-  s.async = false;
-  document.head.appendChild(s);
-}
-
-let _sb = null;
-function getSB() {
-  if (!_sb && window.supabase) {
-    _sb = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
-    });
-  }
-  return _sb;
+// طلب مع timeout
+async function withTimeout(promise, ms = 6000) {
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+  ]);
 }
 
 // ==================== طبقة البيانات ====================
 const DataService = {
+  ready: false,
+  error: null,
+
   async init() {
-    const sb = getSB();
-    if (!sb) return false;
     try {
-      const { error } = await sb.from('site_settings').select('id').limit(1);
-      return !error;
-    } catch { return false; }
-  },
-
-  // ---------- الإعدادات ----------
-  async getSettings() {
-    const sb = getSB();
-    if (!sb) return null;
-    const { data, error } = await sb.from('site_settings').select('*').eq('id', 1).single();
-    if (error || !data) return null;
-    return data;
-  },
-
-  async updateSettings(patch) {
-    const sb = getSB();
-    if (!sb) return { ok: false, error: 'no client' };
-    const { error } = await sb.from('site_settings').update(patch).eq('id', 1);
-    return { ok: !error, error: error?.message };
-  },
-
-  // ---------- المنتجات ----------
-  async getProducts({ activeOnly = true } = {}) {
-    const sb = getSB();
-    if (!sb) return [];
-    let q = sb.from('products').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
-    if (activeOnly) q = q.eq('is_active', true);
-    const { data, error } = await q;
-    if (error) { console.error(error); return []; }
-    return data || [];
-  },
-
-  async saveProduct(p) {
-    const sb = getSB();
-    if (!sb) return { ok: false, error: 'no client' };
-    const row = {
-      name: p.name,
-      description: p.description || '',
-      price: Number(p.price) || 0,
-      old_price: Number(p.old_price) || 0,
-      category: p.category || 'cookies',
-      emoji: p.emoji || '🍪',
-      rating: Number(p.rating) || 4.5,
-      reviews_count: Number(p.reviews_count) || 0,
-      tag: p.tag || '',
-      stock: Number(p.stock) || 0,
-      images: p.images || [],
-      is_active: p.is_active !== false,
-      sort_order: Number(p.sort_order) || 0
-    };
-    if (p.id) {
-      const { data, error } = await sb.from('products').update(row).eq('id', p.id).select().single();
-      return { ok: !error, data, error: error?.message };
-    } else {
-      const { data, error } = await sb.from('products').insert(row).select().single();
-      return { ok: !error, data, error: error?.message };
+      const sb = await withTimeout(getSB(), 8000);
+      if (!sb) { this.error = 'SDK تعذر تحميله'; return false; }
+      const { error } = await withTimeout(
+        sb.from('site_settings').select('id').eq('id', 1).limit(1),
+        6000
+      );
+      if (error) { this.error = error.message; return false; }
+      this.ready = true;
+      return true;
+    } catch (e) {
+      this.error = e.message || 'unknown';
+      return false;
     }
   },
 
-  async deleteProduct(id) {
-    const sb = getSB();
-    if (!sb) return false;
-    const { error } = await sb.from('products').delete().eq('id', id);
-    return !error;
-  },
-
-  // ---------- رفع الصور ----------
-  async uploadImage(file) {
-    const sb = getSB();
-    if (!sb) return { ok: false, error: 'no client' };
-    const ext = file.name.split('.').pop().toLowerCase();
-    const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const path = `products/${filename}`;
-    const { error } = await sb.storage.from('product-images').upload(path, file, {
-      cacheControl: '3600',
-      upsert: false
-    });
-    if (error) return { ok: false, error: error.message };
-    const { data: urlData } = sb.storage.from('product-images').getPublicUrl(path);
-    return { ok: true, url: urlData.publicUrl, path };
-  },
-
-  async deleteImage(url) {
-    const sb = getSB();
-    if (!sb) return false;
+  async getSettings() {
     try {
-      const marker = '/product-images/';
-      const i = url.indexOf(marker);
-      if (i === -1) return false;
-      const path = url.substring(i + marker.length);
-      const { error } = await sb.storage.from('product-images').remove([path]);
+      const sb = await getSB(); if (!sb) return null;
+      const { data } = await withTimeout(
+        sb.from('site_settings').select('*').eq('id', 1).single()
+      );
+      return data || null;
+    } catch { return null; }
+  },
+
+  async updateSettings(patch) {
+    try {
+      const sb = await getSB(); if (!sb) return { ok: false };
+      const { error } = await withTimeout(sb.from('site_settings').update(patch).eq('id', 1));
+      return { ok: !error, error: error?.message };
+    } catch (e) { return { ok: false, error: e.message }; }
+  },
+
+  async getProducts({ activeOnly = true } = {}) {
+    try {
+      const sb = await getSB(); if (!sb) return [];
+      let q = sb.from('products').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+      if (activeOnly) q = q.eq('is_active', true);
+      const { data } = await withTimeout(q);
+      return data || [];
+    } catch { return []; }
+  },
+
+  async saveProduct(p) {
+    try {
+      const sb = await getSB(); if (!sb) return { ok: false };
+      const row = {
+        name: p.name, description: p.description || '',
+        price: Number(p.price) || 0, old_price: Number(p.old_price) || 0,
+        category: p.category || 'cookies', emoji: p.emoji || '🍪',
+        rating: Number(p.rating) || 4.5, reviews_count: Number(p.reviews_count) || 0,
+        tag: p.tag || '', stock: Number(p.stock) || 0,
+        images: p.images || [], is_active: p.is_active !== false,
+        sort_order: Number(p.sort_order) || 0
+      };
+      const res = p.id
+        ? await withTimeout(sb.from('products').update(row).eq('id', p.id).select().single())
+        : await withTimeout(sb.from('products').insert(row).select().single());
+      return { ok: !res.error, data: res.data, error: res.error?.message };
+    } catch (e) { return { ok: false, error: e.message }; }
+  },
+
+  async deleteProduct(id) {
+    try {
+      const sb = await getSB(); if (!sb) return false;
+      const { error } = await withTimeout(sb.from('products').delete().eq('id', id));
       return !error;
     } catch { return false; }
   },
 
-  // ---------- التصنيفات ----------
-  async getCategories() {
-    const sb = getSB();
-    if (!sb) return [];
-    const { data, error } = await sb.from('categories').select('*').eq('is_active', true).order('sort_order');
-    if (error) return [];
-    return data || [];
+  async uploadImage(file) {
+    try {
+      const sb = await getSB(); if (!sb) return { ok: false, error: 'no client' };
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `products/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error } = await withTimeout(
+        sb.storage.from('product-images').upload(path, file, { cacheControl: '3600', upsert: false }),
+        30000
+      );
+      if (error) return { ok: false, error: error.message };
+      const { data } = sb.storage.from('product-images').getPublicUrl(path);
+      return { ok: true, url: data.publicUrl, path };
+    } catch (e) { return { ok: false, error: e.message }; }
   },
 
-  // ---------- آراء العملاء ----------
+  async getCategories() {
+    try {
+      const sb = await getSB(); if (!sb) return [];
+      const { data } = await withTimeout(
+        sb.from('categories').select('*').eq('is_active', true).order('sort_order')
+      );
+      return data || [];
+    } catch { return []; }
+  },
+
   async getTestimonials() {
-    const sb = getSB();
-    if (!sb) return [];
-    const { data, error } = await sb.from('testimonials').select('*').eq('is_active', true).order('sort_order');
-    if (error) return [];
-    return data || [];
+    try {
+      const sb = await getSB(); if (!sb) return [];
+      const { data } = await withTimeout(
+        sb.from('testimonials').select('*').eq('is_active', true).order('sort_order')
+      );
+      return data || [];
+    } catch { return []; }
   },
 
   async saveTestimonial(t) {
-    const sb = getSB();
-    if (!sb) return { ok: false };
-    const row = { name: t.name, role: t.role, rating: t.rating, text: t.text, is_active: t.is_active !== false, sort_order: t.sort_order || 0 };
-    const res = t.id
-      ? await sb.from('testimonials').update(row).eq('id', t.id).select().single()
-      : await sb.from('testimonials').insert(row).select().single();
-    return { ok: !res.error, data: res.data, error: res.error?.message };
+    try {
+      const sb = await getSB(); if (!sb) return { ok: false };
+      const row = { name: t.name, role: t.role, rating: t.rating, text: t.text, is_active: true };
+      const res = t.id
+        ? await withTimeout(sb.from('testimonials').update(row).eq('id', t.id).select().single())
+        : await withTimeout(sb.from('testimonials').insert(row).select().single());
+      return { ok: !res.error, data: res.data, error: res.error?.message };
+    } catch (e) { return { ok: false, error: e.message }; }
   },
 
   async deleteTestimonial(id) {
-    const sb = getSB();
-    if (!sb) return false;
-    const { error } = await sb.from('testimonials').delete().eq('id', id);
-    return !error;
+    try {
+      const sb = await getSB(); if (!sb) return false;
+      const { error } = await withTimeout(sb.from('testimonials').delete().eq('id', id));
+      return !error;
+    } catch { return false; }
   },
 
-  // ---------- الطلبات ----------
   async getOrders() {
-    const sb = getSB();
-    if (!sb) return [];
-    const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false });
-    if (error) return [];
-    return data || [];
+    try {
+      const sb = await getSB(); if (!sb) return [];
+      const { data } = await withTimeout(
+        sb.from('orders').select('*').order('created_at', { ascending: false })
+      );
+      return data || [];
+    } catch { return []; }
   },
 
   async createOrder(order) {
-    const sb = getSB();
-    if (!sb) return { ok: false };
-    const { data, error } = await sb.from('orders').insert(order).select().single();
-    return { ok: !error, data, error: error?.message };
+    try {
+      const sb = await getSB(); if (!sb) return { ok: false };
+      const { data, error } = await withTimeout(
+        sb.from('orders').insert(order).select().single()
+      );
+      return { ok: !error, data, error: error?.message };
+    } catch (e) { return { ok: false, error: e.message }; }
   },
 
   async updateOrderStatus(id, status) {
-    const sb = getSB();
-    if (!sb) return false;
-    const { error } = await sb.from('orders').update({ status }).eq('id', id);
-    return !error;
+    try {
+      const sb = await getSB(); if (!sb) return false;
+      const { error } = await withTimeout(sb.from('orders').update({ status }).eq('id', id));
+      return !error;
+    } catch { return false; }
   }
 };
 
 // ==================== المصادقة ====================
 const AuthService = {
   async login(email, password) {
-    const sb = getSB();
-    if (!sb) return { ok: false, error: 'فشل الاتصال بالخدمة' };
+    const sb = await getSB();
+    if (!sb) return { ok: false, error: 'تعذّر الاتصال بالخدمة' };
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: error.message };
     return { ok: true, user: data.user };
   },
 
   async logout() {
-    const sb = getSB();
+    const sb = await getSB();
     if (sb) await sb.auth.signOut();
   },
 
   async getCurrentUser() {
-    const sb = getSB();
+    const sb = await getSB();
     if (!sb) return null;
     const { data } = await sb.auth.getUser();
     return data?.user || null;
@@ -302,8 +311,7 @@ const Utils = {
           let { width, height } = img;
           if (width > maxWidth) { height = (height * maxWidth) / width; width = maxWidth; }
           canvas.width = width; canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
           canvas.toBlob(blob => {
             if (!blob) return reject(new Error('compress failed'));
             resolve(new File([blob], file.name, { type: 'image/jpeg' }));
