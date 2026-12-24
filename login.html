@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#c8863e">
+<title>تسجيل الدخول • Rawan Fairy Cookies</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍪</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Tajawal',sans-serif;-webkit-tap-highlight-color:transparent}
+:root{--primary:#c8863e;--primary-dark:#a56a2a;--primary-light:#f5e6d3;--dark:#2c1810;--text:#4a3628;--light:#8a7a6c;--bg:#fdfaf6;--white:#fff;--danger:#dc2626;--sh:0 20px 60px rgba(44,24,16,.15);--t:.35s cubic-bezier(.4,0,.2,1)}
+body{min-height:100vh;background:linear-gradient(135deg,#fdfaf6 0%,#f5e6d3 100%);display:grid;place-items:center;padding:20px;position:relative;overflow:hidden;color:var(--text);line-height:1.7}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.4;pointer-events:none}
+.blob-1{width:450px;height:450px;background:var(--primary);top:-150px;right:-150px;animation:float 9s ease-in-out infinite}
+.blob-2{width:350px;height:350px;background:#ffb88c;bottom:-100px;left:-100px;animation:float 11s ease-in-out infinite reverse}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,-30px)}}
+.login-wrapper{position:relative;z-index:1;width:min(440px,100%);animation:slideUp .6s cubic-bezier(.4,0,.2,1)}
+@keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+.login-card{background:var(--white);border-radius:28px;padding:40px 32px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.login-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--primary),#e91e63,var(--primary))}
+.brand{text-align:center;margin-bottom:28px}
+.brand-icon{font-size:64px;display:inline-block;animation:wiggle 3s ease-in-out infinite;filter:drop-shadow(0 10px 20px rgba(200,134,62,.3))}
+@keyframes wiggle{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+.brand h1{font-size:26px;font-weight:900;color:var(--dark);margin-top:8px;line-height:1.2}
+.brand h1 small{display:block;font-family:'Playfair Display',serif;font-size:13px;color:var(--primary);font-weight:700;letter-spacing:2px;margin-top:2px}
+.brand p{color:var(--light);font-size:14px;margin-top:8px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-weight:700;color:var(--dark);font-size:13px;margin-bottom:6px}
+.input-wrap{position:relative}
+.input-wrap>i{position:absolute;top:50%;right:16px;transform:translateY(-50%);color:var(--light);font-size:14px;pointer-events:none}
+.input-wrap input{width:100%;padding:14px 44px 14px 16px;border:2px solid var(--primary-light);border-radius:14px;font-family:inherit;font-size:15px;color:var(--dark);transition:var(--t);background:var(--bg)}
+.input-wrap input:focus{outline:none;border-color:var(--primary);background:var(--white);box-shadow:0 0 0 4px rgba(200,134,62,.1)}
+.toggle-pass{position:absolute;top:50%;left:12px;transform:translateY(-50%);background:none;border:none;color:var(--light);cursor:pointer;font-size:14px;padding:6px;border-radius:8px;transition:var(--t)}
+.toggle-pass:hover{color:var(--primary);background:var(--primary-light)}
+.btn-login{width:100%;padding:15px;border-radius:14px;background:var(--primary);color:#fff;border:none;cursor:pointer;font-weight:700;font-size:16px;font-family:inherit;transition:var(--t);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 25px rgba(200,134,62,.35);margin-top:8px}
+.btn-login:hover{background:var(--primary-dark);transform:translateY(-2px);box-shadow:0 12px 35px rgba(200,134,62,.45)}
+.btn-login:disabled{opacity:.7;cursor:not-allowed;transform:none}
+.btn-login .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.btn-login.loading .spinner{display:block}
+.btn-login.loading .btn-text{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error-msg{background:#fee2e2;color:var(--danger);padding:12px 16px;border-radius:12px;font-size:13px;font-weight:600;margin-bottom:16px;display:none;align-items:center;gap:8px}
+.error-msg.show{display:flex}
+.back-link{display:block;text-align:center;margin-top:20px;color:var(--light);text-decoration:none;font-size:13px;transition:var(--t)}
+.back-link:hover{color:var(--primary)}
+@media(max-width:420px){.login-card{padding:32px 24px}.brand-icon{font-size:52px}.brand h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<div class="login-wrapper">
+  <div class="login-card">
+    <div class="brand">
+      <span class="brand-icon">🍪</span>
+      <h1>Rawan Fairy<small>COOKIES</small></h1>
+      <p>لوحة التحكم — تسجيل الدخول</p>
+    </div>
+
+    <div class="error-msg" id="errorMsg">
+      <i class="fas fa-exclamation-circle"></i>
+      <span id="errorText"></span>
+    </div>
+
+    <form id="loginForm" novalidate>
+      <div class="form-group">
+        <label>البريد الإلكتروني</label>
+        <div class="input-wrap">
+          <i class="fas fa-envelope"></i>
+          <input type="email" id="email" placeholder="admin@rawanfairy.com" required autocomplete="username">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>كلمة المرور</label>
+        <div class="input-wrap">
+          <i class="fas fa-lock"></i>
+          <input type="password" id="password" placeholder="••••••••" required autocomplete="current-password">
+          <button type="button" class="toggle-pass" id="togglePass" aria-label="إظهار كلمة المرور">
+            <i class="far fa-eye"></i>
+          </button>
+        </div>
+      </div>
+      <button type="submit" class="btn-login" id="loginBtn">
+        <span class="btn-text"><i class="fas fa-sign-in-alt"></i> تسجيل الدخول</span>
+        <span class="spinner"></span>
+      </button>
+    </form>
+
+    <a href="index.html" class="back-link">
+      <i class="fas fa-arrow-right"></i> العودة للموقع
+    </a>
+  </div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+(function(){
+  const { AuthService, Utils } = window.RF;
+  const form = document.getElementById('loginForm');
+  const emailInput = document.getElementById('email');
+  const passInput = document.getElementById('password');
+  const loginBtn = document.getElementById('loginBtn');
+  const errorMsg = document.getElementById('errorMsg');
+  const errorText = document.getElementById('errorText');
+
+  // إذا كان مسجل مسبقاً
+  document.addEventListener('DOMContentLoaded', async () => {
+    const ok = await AuthService.isAuthenticated();
+    if (ok) location.replace('admin.html');
+  });
+
+  // إظهار/إخفاء كلمة المرور
+  document.getElementById('togglePass').addEventListener('click', () => {
+    const isPass = passInput.type === 'password';
+    passInput.type = isPass ? 'text' : 'password';
+    document.querySelector('#togglePass i').className = isPass ? 'far fa-eye-slash' : 'far fa-eye';
+  });
+
+  // تسجيل الدخول
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorMsg.classList.remove('show');
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+
+    if (!email || !password) {
+      errorText.textContent = 'يرجى ملء جميع الحقول';
+      errorMsg.classList.add('show');
+      return;
+    }
+
+    loginBtn.classList.add('loading');
+    loginBtn.disabled = true;
+
+    const result = await AuthService.login(email, password);
+
+    if (result.ok) {
+      Utils.toast('تم تسجيل الدخول بنجاح');
+      setTimeout(() => location.replace('admin.html'), 500);
+    } else {
+      errorText.textContent = result.error || 'بيانات الدخول غير صحيحة';
+      errorMsg.classList.add('show');
+      loginBtn.classList.remove('loading');
+      loginBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
